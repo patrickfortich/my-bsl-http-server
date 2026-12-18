@@ -1,0 +1,92 @@
+// Include the BSL socket library (installed via "bzg install socket")
+include("lib/socket.bzg");
+
+// 1. Initialize socket
+if (socket_init() < 0) {
+    print("Socket Initialization Failed\n");
+} else {
+    print("Socket Ready\n");
+}
+
+// 2. Create server socket
+var server = socket_create();
+if (server < 0) {
+    print("Socket Creation Failed\n");
+}
+
+// 3. Bind to port 8080
+if (socket_bind(server, 0, 8080) < 0) {
+    print("Socket Bind Failed.\n");
+}
+
+// 4. Listen for connections
+if (socket_listen(server, 5) < 0) {
+    print("socket_listen() Failed.\n");
+}
+
+print("Server running on http://localhost:8080/\n");
+
+while (1) {
+    // 5. Accept a client
+    var client = socket_accept(server);
+    print("Client connected!\n");
+
+    var data = socket_read(client, 1024);
+
+    if (sizeof(data) >= 0) {
+        print("Received Request:\n" + data);
+
+        var BODY = "";
+        var HTTP = "";
+        // Route handling
+        if (substr(data, 0, 14) == "GET / HTTP/1.1" || substr(data, 0, 6) == "GET /?") {
+            // Home page "/"
+            BODY = "<!DOCTYPE html><html><head><title>BSL Server - Home</title></head>"
+                 + "<body style='font-family:sans-serif;'>"
+                 + "<h1 style='color:#0f766e;'>Welcome to BSL HTTP Server</h1>"
+                 + "<p>This is the default landing page served on route '/'</p>"
+                 + "</body></html>";
+
+            HTTP = "HTTP/1.1 200 OK\r\n"
+                 + "Content-Type: text/html\r\n"
+                 + "Content-Length: " + sizeof(BODY) + "\r\n"
+                 + "Connection: close\r\n\r\n";
+
+        } else if (substr(data, 0, 11) == "GET /about " || substr(data, 0, 11) == "GET /about?") {
+            // About page "/about"
+            BODY = "<!DOCTYPE html><html><head><title>BSL Server - About</title></head>"
+                 + "<body style='font-family:sans-serif;'>"
+                 + "<h1 style='color:#0f766e;'>About BSL HTTP Server</h1>"
+                 + "<p>This page contains information about the BSL HTTP Server project, "
+                 + "built from scratch with the BSL Scripting Language and its socket library.</p>"
+                 + "<p>This project demonstrates basic HTTP routing and socket handling in BSL.</p>"
+                 + "</body></html>";
+
+            HTTP = "HTTP/1.1 200 OK\r\n"
+                 + "Content-Type: text/html\r\n"
+                 + "Content-Length: " + sizeof(BODY) + "\r\n"
+                 + "Connection: close\r\n\r\n";
+
+        } else {
+            // 404 for everything else
+            BODY = "<!DOCTYPE html><html><head><title>404 Not Found</title></head>"
+                 + "<body style='font-family:sans-serif;'>"
+                 + "<h1 style='color:#e11d48;'>404 - Page Not Found</h1>"
+                 + "<p>The requested route does not exist on this BSL Server.</p>"
+                 + "</body></html>";
+
+            HTTP = "HTTP/1.1 404 Not Found\r\n"
+                 + "Content-Type: text/html\r\n"
+                 + "Content-Length: " + sizeof(BODY) + "\r\n"
+                 + "Connection: close\r\n\r\n";
+        }
+
+        var response = HTTP + BODY;
+        socket_send(client, response);
+    }
+
+    socket_close(client);
+    gc(); // manual garbage collection
+}
+
+socket_cleanup();
